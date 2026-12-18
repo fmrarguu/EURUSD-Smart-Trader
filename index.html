@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EURUSD Smart Bot</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#0b1220;
+  color:#e5e7eb;
+  font-family:Arial,sans-serif;
+  padding:18px;
+}
+.container{max-width:850px;margin:auto}
+h1{font-size:25px;color:#38bdf8}
+.sub{color:#94a3b8;font-size:13px}
+.card{
+  background:#151f30;
+  border:1px solid #29364a;
+  border-radius:14px;
+  padding:16px;
+  margin:14px 0;
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.value{font-size:22px;font-weight:bold;margin-top:8px}
+.label{font-size:13px;color:#94a3b8}
+button{
+  border:0;border-radius:9px;padding:13px;
+  font-weight:bold;cursor:pointer;margin:4px;
+}
+.run{background:#0284c7;color:white}
+.reset{background:#334155;color:white}
+canvas{width:100%;height:250px}
+.signal{font-size:20px;font-weight:bold}
+.buy{color:#22c55e}
+.sell{color:#f87171}
+.neutral{color:#facc15}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:10px;text-align:center;border-bottom:1px solid #29364a}
+.notice{color:#fbbf24;font-size:12px;line-height:1.8}
+.footer{color:#64748b;font-size:12px;text-align:center}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>EURUSD Smart Bot</h1>
+<p class="sub">Educational Trading Simulator | Version 1.0</p>
+
+<div class="card">
+  <div class="label">وضعیت سیستم</div>
+  <div class="value buy">● DEMO SIMULATION</div>
+  <p class="notice">
+    این سیستم فقط از داده‌های ساختگی استفاده می‌کند.
+    اتصال به بازار واقعی و ارسال سفارش ندارد.
+  </p>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="label">قیمت نمونه EUR/USD</div>
+    <div class="value" id="price">1.10000</div>
+  </div>
+
+  <div class="card">
+    <div class="label">سیگنال فعلی</div>
+    <div class="value neutral" id="signal">WAIT</div>
+  </div>
+
+  <div class="card">
+    <div class="label">EMA 50</div>
+    <div class="value" id="ema50">---</div>
+  </div>
+
+  <div class="card">
+    <div class="label">EMA 200</div>
+    <div class="value" id="ema200">---</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>نمودار آزمایشی</h3>
+  <canvas id="chart" width="800" height="300"></canvas>
+  <p class="sub">خط آبی: قیمت | سبز: EMA 50 | نارنجی: EMA 200</p>
+</div>
+
+<div class="card">
+  <h3>نتیجه شبیه‌سازی</h3>
+  <div class="grid">
+    <div>
+      <div class="label">تعداد معاملات</div>
+      <div class="value" id="trades">0</div>
+    </div>
+    <div>
+      <div class="label">معاملات مثبت</div>
+      <div class="value buy" id="wins">0</div>
+    </div>
+    <div>
+      <div class="label">معاملات منفی</div>
+      <div class="value sell" id="losses">0</div>
+    </div>
+    <div>
+      <div class="label">درصد موفقیت</div>
+      <div class="value" id="winrate">0%</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>کنترل ربات</h3>
+  <button class="run" onclick="runBot()">اجرای آزمایش</button>
+  <button class="reset" onclick="newData()">داده آزمایشی جدید</button>
+  <p class="sub" id="status">سیستم آماده آزمایش است.</p>
+</div>
+
+<div class="card">
+  <h3>آخرین سیگنال‌ها</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>شماره</th>
+        <th>نوع</th>
+        <th>قیمت نمونه</th>
+        <th>نتیجه</th>
+      </tr>
+    </thead>
+    <tbody id="history">
+      <tr><td colspan="4">هنوز آزمایشی اجرا نشده است.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p class="footer">
+EURUSD Smart Bot | Educational Project
+</p>
+
+</div>
+
+<script>
+let prices=[];
+let emaFast=[];
+let emaSlow=[];
+let simulationDone=false;
+
+function generateData(){
+  prices=[];
+  let p=1.1000;
+
+  for(let i=0;i<500;i++){
+    p += (Math.random()-0.49)*0.0015;
+    p=Math.max(1.05,Math.min(1.15,p));
+    prices.push(p);
+  }
+}
+
+function calculateEMA(data,period){
+  let result=[];
+  let multiplier=2/(period+1);
+  let ema=data[0];
+
+  for(let i=0;i<data.length;i++){
+    ema=data[i]*multiplier+ema*(1-multiplier);
+    result.push(ema);
+  }
+  return result;
+}
+
+function drawChart(){
+  const canvas=document.getElementById("chart");
+  const ctx=canvas.getContext("2d");
+  const w=canvas.width;
+  const h=canvas.height;
+
+  ctx.clearRect(0,0,w,h);
+
+  let min=Math.min(...prices);
+  let max=Math.max(...prices);
+  let range=max-min || 0.001;
+
+  function y(v){
+    return h-((v-min)/range)* (h-25)-10;
+  }
+
+  ctx.strokeStyle="#263449";
+  ctx.lineWidth=1;
+
+  for(let i=0;i<5;i++){
+    let yy=i*h/5;
+    ctx.beginPath();
+    ctx.moveTo(0,yy);
+    ctx.lineTo(w,yy);
+    ctx.stroke();
+  }
+
+  function line(data,color){
+    ctx.beginPath();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2;
+
+    data.forEach((v,i)=>{
+      let x=i*w/(data.length-1);
+      if(i===0)ctx.moveTo(x,y(v));
+      else ctx.lineTo(x,y(v));
+    });
+
+    ctx.stroke();
+  }
+
+  line(prices,"#38bdf8");
+  line(emaFast,"#22c55e");
+  line(emaSlow,"#f59e0b");
+}
+
+function updateDashboard(){
+  emaFast=calculateEMA(prices,50);
+  emaSlow=calculateEMA(prices,200);
+
+  let last=prices.length-1;
+  let signal="WAIT";
+  let cls="neutral";
+
+  if(emaFast[last]>emaSlow[last]){
+    signal="BUY BIAS";
+    cls="buy";
+  }
+  else if(emaFast[last]<emaSlow[last]){
+    signal="SELL BIAS";
+    cls="sell";
+  }
+
+  document.getElementById("price").textContent=
+    prices[last].toFixed(5);
+
+  document.getElementById("signal").textContent=signal;
+  document.getElementById("signal").className="value "+cls;
+
+  document.getElementById("ema50").textContent=
+    emaFast[last].toFixed(5);
+
+  document.getElementById("ema200").textContent=
+    emaSlow[last].toFixed(5);
+
+  drawChart();
+}
+
+function runBot(){
+  let wins=0;
+  let losses=0;
+  let trades=0;
+  let rows="";
+
+  for(let i=201;i<prices.length-1;i++){
+    let buy=
+      emaFast[i-1]<=emaSlow[i-1] &&
+      emaFast[i]>emaSlow[i];
+
+    let sell=
+      emaFast[i-1]>=emaSlow[i-1] &&
+      emaFast[i]<emaSlow[i];
+
+    if(!buy && !sell)continue;
+
+    let direction=buy?1:-1;
+    let entry=prices[i];
+    let exit=prices[i+1];
+
+    let positive=(exit-entry)*direction>0;
+
+    trades++;
+    if(positive)wins++;
+    else losses++;
+
+    rows=
+      `<tr>
+        <td>${trades}</td>
+        <td class="${buy?'buy':'sell'}">
+          ${buy?'BUY':'SELL'}
+        </td>
+        <td>${entry.toFixed(5)}</td>
+        <td class="${positive?'buy':'sell'}">
+          ${positive?'مثبت':'منفی'}
+        </td>
+      </tr>`+rows;
+  }
+
+  document.getElementById("trades").textContent=trades;
+  document.getElementById("wins").textContent=wins;
+  document.getElementById("losses").textContent=losses;
+
+  document.getElementById("winrate").textContent=
+    trades?((wins/trades)*100).toFixed(1)+"%":"0%";
+
+  document.getElementById("history").innerHTML=
+    rows || '<tr><td colspan="4">سیگنالی پیدا نشد.</td></tr>';
+
+  document.getElementById("status").textContent=
+    "آزمایش تمام شد. معاملات فقط شبیه‌سازی شده‌اند.";
+
+  simulationDone=true;
+}
+
+function newData(){
+  generateData();
+  updateDashboard();
+
+  document.getElementById("trades").textContent="0";
+  document.getElementById("wins").textContent="0";
+  document.getElementById("losses").textContent="0";
+  document.getElementById("winrate").textContent="0%";
+
+  document.getElementById("history").innerHTML=
+    '<tr><td colspan="4">داده جدید آماده است.</td></tr>';
+
+  document.getElementById("status").textContent=
+    "داده آزمایشی جدید ساخته شد.";
+}
+
+generateData();
+updateDashboard();
+</script>
+
+</body>
+  </html>
+  
